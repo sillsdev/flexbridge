@@ -114,18 +114,12 @@ namespace LibFLExBridgeChorusPlugin.Contexts.Linguistics.TextCorpus
 			var langProjElement = highLevelData[FlexBridgeConstants.LangProject];
 			var langProjGuid = langProjElement.Attribute(FlexBridgeConstants.GuidStr).Value.ToLowerInvariant();
 
-			// Put the Genre list back in the right place.
-			var pathname = Path.Combine(textCorpusBaseDir, FlexBridgeConstants.GenreListFilename);
-			var doc = XDocument.Load(pathname);
-			BaseDomainServices.RestoreElement(pathname, sortedData, langProjElement, FlexBridgeConstants.GenreList, doc.Root.Element(FlexBridgeConstants.CmPossibilityList));
-			// Put the markup tags list back in the right place.
-			pathname = Path.Combine(textCorpusBaseDir, FlexBridgeConstants.TextMarkupTagsListFilename);
-			doc = XDocument.Load(pathname);
-			BaseDomainServices.RestoreElement(pathname, sortedData, langProjElement, FlexBridgeConstants.TextMarkupTags, doc.Root.Element(FlexBridgeConstants.CmPossibilityList));
-			// Put the translation tags list back in the right place.
-			pathname = Path.Combine(textCorpusBaseDir, FlexBridgeConstants.TranslationTagsListFilename);
-			doc = XDocument.Load(pathname);
-			BaseDomainServices.RestoreElement(pathname, sortedData, langProjElement, FlexBridgeConstants.TranslationTags, doc.Root.Element(FlexBridgeConstants.CmPossibilityList));
+			// Put the Genre, markup tags and translation tags lists back in the right place.
+			// The splitter writes each list only if the project has it: older projects may lack GenreList,
+			// and TextMarkupTags is only created the first time someone tags text.
+			RestoreListIfItExists(textCorpusBaseDir, FlexBridgeConstants.GenreListFilename, FlexBridgeConstants.GenreList, sortedData, langProjElement);
+			RestoreListIfItExists(textCorpusBaseDir, FlexBridgeConstants.TextMarkupTagsListFilename, FlexBridgeConstants.TextMarkupTags, sortedData, langProjElement);
+			RestoreListIfItExists(textCorpusBaseDir, FlexBridgeConstants.TranslationTagsListFilename, FlexBridgeConstants.TranslationTags, sortedData, langProjElement);
 
 			if (MetadataCache.MdCache.ModelVersion < 7000059)
 			{
@@ -165,6 +159,16 @@ namespace LibFLExBridgeChorusPlugin.Contexts.Linguistics.TextCorpus
 						textElement);
 				}
 			}
+		}
+
+		private static void RestoreListIfItExists(string textCorpusBaseDir, string listFilename, string langProjProperty,
+			SortedDictionary<string, XElement> sortedData, XElement langProjElement)
+		{
+			var pathname = Path.Combine(textCorpusBaseDir, listFilename);
+			if (!File.Exists(pathname))
+				return;
+			var doc = XDocument.Load(pathname);
+			BaseDomainServices.RestoreElement(pathname, sortedData, langProjElement, langProjProperty, doc.Root.Element(FlexBridgeConstants.CmPossibilityList));
 		}
 	}
 }
