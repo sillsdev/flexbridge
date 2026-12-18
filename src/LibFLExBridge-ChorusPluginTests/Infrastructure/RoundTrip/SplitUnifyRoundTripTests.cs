@@ -94,6 +94,42 @@ namespace LibFLExBridgeChorusPluginTests.Infrastructure.RoundTrip
 			}
 		}
 
+		/// <summary>
+		/// Older projects may have no GenreList, and TextMarkupTags is only created the first time someone tags text.
+		/// The splitter writes no list file then, so the unifier must not expect one.
+		/// </summary>
+		[TestCase("GenreList")]
+		[TestCase("TextMarkupTags")]
+		[TestCase("TranslationTags")]
+		public void RoundTrip_ProjectWithoutTextCorpusList_Unifies(string missingList)
+		{
+			var fwdata = new FwdataBuilder()
+				.RemoveLangProjectOwnedObject(missingList)
+				.AddUnownedObject("LexEntry", EntryGuid);
+
+			using (var project = new SplitUnifyHarness(fwdata))
+			{
+				var rejoined = project.RoundTrip();
+
+				FwdataAssert.SameObjects(project.Original, rejoined);
+				var langProject = SplitUnifyHarness.ObjectsByGuid(rejoined)[FwdataBuilder.LangProjectGuid];
+				Assert.That(langProject.Element(missingList), Is.Null);
+			}
+		}
+
+		[Test]
+		public void Split_FixtureWithPropertyUnknownToModel_FailsValidation()
+		{
+			var fwdata = new FwdataBuilder()
+				.AddUnownedObject("LexEntry", EntryGuid, new XElement("NotARealProperty", new XAttribute("val", "1")));
+
+			using (var project = new SplitUnifyHarness(fwdata))
+			{
+				var error = Assert.Throws<InvalidOperationException>(project.Split);
+				Assert.That(error.Message, Does.Contain("NotARealProperty"));
+			}
+		}
+
 		[Test]
 		public void Unify_EditedSplitObject_ReachesFwdata()
 		{

@@ -71,9 +71,30 @@ namespace LibFLExBridgeChorusPluginTests.Infrastructure.RoundTrip
 		/// <summary>The .fwdata the harness started with.</summary>
 		internal XDocument Original { get; private set; }
 
+		/// <summary>
+		/// Split the .fwdata file, then check every split file with the plugin's own validator.
+		/// The validator checks each object against the bridge's copy of the model, so a fixture that uses a
+		/// property the model has dropped or retyped fails here instead of drifting from what LCM writes.
+		/// </summary>
 		internal void Split()
 		{
 			FLExProjectSplitter.PushHumptyOffTheWall(new NullProgress(), false, FwdataPathname);
+			ValidateSplitFiles();
+		}
+
+		/// <summary>Run the plugin's ValidateFile on each split file it can validate, and throw if any fails.</summary>
+		internal void ValidateSplitFiles()
+		{
+			var handler = FieldWorksTestServices.CreateChorusFileHandlers();
+			var failures = SplitFiles()
+				.Where(handler.CanValidateFile)
+				.Select(pathname => new { pathname, error = handler.ValidateFile(pathname, new NullProgress()) })
+				.Where(result => result.error != null)
+				.Select(result => string.Format("{0}: {1}", result.pathname.Substring(ProjectFolder.Length + 1), result.error))
+				.ToList();
+			if (failures.Count > 0)
+				throw new InvalidOperationException("Split files failed validation:" + Environment.NewLine
+					+ string.Join(Environment.NewLine, failures));
 		}
 
 		/// <summary>Rejoin the split files into the .fwdata file and return it.</summary>
